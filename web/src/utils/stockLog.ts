@@ -19,14 +19,14 @@ export function isBackfillLog(log: StockLog): boolean {
 export function stockLogAmountClass(log: StockLog): string {
   if (isRevoked(log)) return 'text-muted-foreground line-through';
   if (isReversal(log)) return 'text-muted-foreground';
-  if (isBackfillLog(log)) return 'text-amber-700';
-  return log.change_amount > 0 ? 'text-green-600' : 'text-red-600';
+  if (isBackfillLog(log)) return 'text-amber-800 dark:text-amber-300';
+  return log.change_amount > 0 ? 'text-emerald-700 dark:text-emerald-400' : 'text-red-700 dark:text-red-400';
 }
 
 export function stockLogIconClass(log: StockLog): string {
   if (isRevoked(log) || isReversal(log)) return 'bg-muted text-muted-foreground';
-  if (isBackfillLog(log)) return 'bg-amber-100 text-amber-700';
-  return log.change_amount > 0 ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700';
+  if (isBackfillLog(log)) return 'bg-amber-500/10 text-amber-800 dark:text-amber-300';
+  return log.change_amount > 0 ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400' : 'bg-red-500/10 text-red-700 dark:text-red-400';
 }
 
 export function stockLogCardClass(log: StockLog): string {

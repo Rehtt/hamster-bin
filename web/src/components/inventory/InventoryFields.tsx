@@ -27,7 +27,7 @@ export function InventoryFields({ value, onChange, onSubmit, categories, supplie
     event.preventDefault();
     const next: Record<string, string> = {};
     if (!value.name?.trim()) next.name = '请输入元件名称';
-    if (!value.category.trim()) next.category = '请选择或输入分类';
+    if (!value.category.trim()) next.category = '请选择启用分类';
     if (!Number.isSafeInteger(value.quantity) || Number(value.quantity) < 0) next.quantity = '请输入非负整数数量';
     if (value.totalPrice && (!Number.isFinite(Number(value.totalPrice)) || Number(value.totalPrice) < 0)) next.totalPrice = '请输入有效的非负金额';
     setErrors(next);
@@ -45,7 +45,7 @@ export function InventoryFields({ value, onChange, onSubmit, categories, supplie
     {!!review?.length && <p className="text-xs">资料复核：{review.map(r => `${r.field === 'name' ? '名称' : '描述'}待整理，${r.confirmed ? '已确认保留原文' : '待确认'}`).join('；')}</p>}
     <NormalizationReview value={value} onChange={onChange} parsed={parsed} />
     <details className="form-section" open><summary>基本资料<span className="ml-auto mr-4 text-xs font-normal text-muted-foreground">必填项标注 *</span></summary><div className="form-grid">
-      {field('name', '名称', '例如：贴片电阻 10kΩ')}<div className="form-field"><Label htmlFor="inventory-category">分类 *</Label><SearchSelect source="active-categories" keepCategoryID={editing ? value.category : undefined} id="inventory-category" label="分类" value={value.category} onChange={category => onChange({category})} options={categories.map(c => ({value:String(c.id),label:c.name + (c.status === 'active' ? '' : '（未启用，仅保留原关联）')}))} placeholder="选择启用分类" /><Link to="/categories" className="text-xs text-primary">审核或新增分类 →</Link>{errors.category && <p role="alert">{errors.category}</p>}</div>
+      {field('name', '名称', '例如：贴片电阻 10kΩ')}<div className="form-field"><Label htmlFor="inventory-category">分类 *</Label><SearchSelect source="active-categories" keepCategoryID={editing ? value.category : undefined} id="inventory-category" label="分类" required invalid={!!errors.category} describedBy={errors.category ? 'error-category' : undefined} value={value.category} onChange={category => onChange({category})} options={categories.map(c => ({value:String(c.id),label:c.name + (c.status === 'active' ? '' : '（未启用，仅保留原关联）')}))} placeholder="选择启用分类" /><Link to="/categories" className="text-xs text-primary">审核或新增分类 →</Link>{errors.category && <p id="error-category" role="alert" className="text-xs text-destructive">{errors.category}</p>}</div>
       {field('component_number', '元件编号', '留空则保存时自动生成')}{field('model', '厂家型号', '例如 RC0603FR-0710KL')}
       {field('manufacturer', '制造商', '', manufacturers)}{field('value', '参数值', '例如 10kΩ ±1%')}{field('package', '封装', '', packages)}
     </div></details>

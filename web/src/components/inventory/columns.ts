@@ -41,20 +41,20 @@ export type ColumnState = {
 };
 
 export const EXPORT_COLUMNS: ExportColumnConfig[] = [
-  { key: 'component_number', defaultHeader: '系统编号', defaultSelected: true, defaultTableSelected: true },
+  { key: 'component_number', defaultHeader: '系统编号', defaultSelected: true, defaultTableSelected: false },
   { key: 'name', defaultHeader: '名称', defaultSelected: true, defaultTableSelected: true },
   { key: 'model', defaultHeader: '厂家型号', defaultSelected: true, defaultTableSelected: true },
-  { key: 'manufacturer', defaultHeader: '制造商', defaultSelected: true, defaultTableSelected: true },
+  { key: 'manufacturer', defaultHeader: '制造商', defaultSelected: true, defaultTableSelected: false },
   { key: 'value', defaultHeader: '参数', defaultSelected: true, defaultTableSelected: true },
   { key: 'package', defaultHeader: '封装', defaultSelected: true, defaultTableSelected: true },
-  { key: 'description', defaultHeader: '描述', defaultSelected: false, defaultTableSelected: true },
-  { key: 'category', defaultHeader: '分类', defaultSelected: true, defaultTableSelected: true },
+  { key: 'description', defaultHeader: '描述', defaultSelected: false, defaultTableSelected: false },
+  { key: 'category', defaultHeader: '分类', defaultSelected: true, defaultTableSelected: false },
   { key: 'stock_quantity', defaultHeader: '库存数量', defaultSelected: true, defaultTableSelected: true },
   { key: 'unit_price', defaultHeader: '参考单价', defaultSelected: true, defaultTableSelected: false },
   { key: 'location', defaultHeader: '存放位置', defaultSelected: true, defaultTableSelected: true },
-  { key: 'supplier', defaultHeader: '供应商', defaultSelected: true, defaultTableSelected: true },
-  { key: 'supplier_part_number', defaultHeader: '供应商料号', defaultSelected: true, defaultTableSelected: true },
-  { key: 'datasheet_url', defaultHeader: '数据手册', defaultSelected: false, defaultTableSelected: true },
+  { key: 'supplier', defaultHeader: '供应商', defaultSelected: true, defaultTableSelected: false },
+  { key: 'supplier_part_number', defaultHeader: '供应商料号', defaultSelected: true, defaultTableSelected: false },
+  { key: 'datasheet_url', defaultHeader: '数据手册', defaultSelected: false, defaultTableSelected: false },
   { key: 'created_at', defaultHeader: '创建时间', defaultSelected: false, defaultTableSelected: false },
   { key: 'updated_at', defaultHeader: '更新时间', defaultSelected: false, defaultTableSelected: false },
 ];
@@ -79,12 +79,17 @@ export const createDefaultExportColumns = (): ColumnState[] =>
     header: column.defaultHeader,
   }));
 
-export const createDefaultTableColumns = (): ColumnState[] =>
-  EXPORT_COLUMNS.map(column => ({
-    key: column.key,
-    selected: column.defaultTableSelected,
-    header: column.defaultHeader,
-  }));
+const DEFAULT_TABLE_ORDER: ExportColumnKey[] = [
+  'name', 'model', 'stock_quantity', 'location', 'value', 'package',
+];
+
+export const createDefaultTableColumns = (): ColumnState[] => {
+  const keys = [...DEFAULT_TABLE_ORDER, ...EXPORT_COLUMNS.map(column => column.key).filter(key => !DEFAULT_TABLE_ORDER.includes(key))];
+  return keys.map(key => {
+    const column = getColumnConfig(key)!;
+    return { key, selected: column.defaultTableSelected, header: column.defaultHeader };
+  });
+};
 
 const normalizeStoredColumns = (
   stored: unknown,

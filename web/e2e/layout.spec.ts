@@ -35,3 +35,64 @@ test('扫码拒绝摄像头权限只尝试一次，并保留图片上传', async
 test('拍摄拒绝权限显示重试并可关闭', async ({ page, api }) => {
   void api; await page.addInitScript(() => { Object.defineProperty(navigator.mediaDevices, 'getUserMedia', { value: async () => { throw new DOMException('Permission denied', 'NotAllowedError'); } }); }); await page.goto('/components?new=1'); const form = page.getByRole('dialog', { name: '添加元件' }); await form.getByText('补充资料', { exact: false }).click(); await form.getByRole('button', { name: '拍摄图片', exact: true }).click(); const camera = page.getByRole('dialog', { name: '拍摄图片' }); await expect(camera.getByRole('alert')).toContainText('无法访问摄像头'); await expect(camera.getByRole('button', { name: '重试摄像头' })).toBeEnabled(); await camera.getByRole('button', { name: '关闭', exact: true }).first().click(); await expect(camera).toBeHidden(); await expect(form).toBeVisible();
 });
+
+test('窄屏长元件名不挤占操作按钮，更多菜单保留批量与导出入口', async ({ page, api }) => {
+  const name = 'STM32F103C8T6ARMCortexM3MCU64KLQFP48Industrial';
+  api.components[0].name = name;
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.goto('/components');
+  const card = page.getByRole('article').first();
+  const title = card.getByRole('button', { name, exact: true });
+  const actions = card.getByRole('button', { name: '操作', exact: true });
+  await expect(title).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+  const titleBox = (await title.boundingBox())!;
+  expect(titleBox.x + titleBox.width).toBeLessThanOrEqual((await actions.boundingBox())!.x);
+  await page.getByRole('button', { name: '更多操作' }).click();
+  await expect(page.getByRole('menuitem', { name: '批量出库' })).toBeVisible();
+  await expect(page.getByRole('menuitem', { name: '导出 CSV' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await title.click();
+  await expect(page.getByRole('dialog').getByRole('heading', { name })).toBeVisible();
+});
+
+test('1024px 默认无需横滑即可查看库存和位置，点击表头切换排序', async ({ page, api }) => {
+  void api;
+  await page.setViewportSize({ width: 1024, height: 600 });
+  await page.goto('/components');
+  const table = page.getByRole('table');
+  const stock = table.getByRole('columnheader', { name: '库存数量' });
+  await expect(stock).toBeVisible();
+  const location = table.getByRole('columnheader', { name: '存放位置' });
+  const actions = table.getByRole('columnheader', { name: '操作' });
+  for (const column of [stock, location]) {
+    const box = (await column.boundingBox())!;
+    expect(box.x + box.width).toBeLessThanOrEqual((await actions.boundingBox())!.x + 1);
+  }
+  await stock.getByRole('button').click();
+  await expect(page).toHaveURL(/sort_by=stock_quantity/);
+  await expect(stock).toHaveAttribute('aria-sort', 'ascending');
+  await stock.getByRole('button').click();
+  await expect(page).toHaveURL(/sort_order=desc/);
+  await expect(stock).toHaveAttribute('aria-sort', 'descending');
+});
+
+test('手机必填分类只显示可用分类，长列表避开保存区', async ({ page, api }) => {
+  api.categories.push(...Array.from({ length: 20 }, (_, index) => ({
+    id: index + 10, name: 'Electronics'.repeat(5) + index, status: 'active' as const,
+  })));
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/components?new=1');
+  const form = page.getByRole('dialog', { name: '添加元件' });
+  await form.getByRole('combobox', { name: '分类', exact: true }).click();
+  await expect(page.getByRole('option', { name: '电阻' })).toBeVisible();
+  await expect(page.getByRole('option', { name: '全部', exact: true })).toHaveCount(0);
+  const save = form.getByRole('button', { name: '保存', exact: true });
+  const list = page.getByRole('listbox');
+  await expect.poll(async () => {
+    const box = (await list.boundingBox())!;
+    return box.y + box.height <= (await save.boundingBox())!.y;
+  }).toBe(true);
+  await page.getByRole('option', { name: '电阻' }).click();
+  await expect(form.getByRole('combobox', { name: '分类', exact: true })).toHaveText('电阻');
+});

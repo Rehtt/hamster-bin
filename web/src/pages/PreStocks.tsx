@@ -13,7 +13,7 @@ import { useParseTask } from '../hooks/useParseTask';
 import { useTaskApplication } from '../hooks/useTaskApplication';
 import { mergeParsed, parsedComponentFields, matchingSupplierReference } from '../utils/parseResult';
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
-import { CheckCircle2, Edit, Loader2, Plus, QrCode, Search, Trash2 } from 'lucide-react';
+import { CheckCircle2, Edit, Loader2, Plus, QrCode, RefreshCw, Trash2 } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 import client from '../api/client';
 import { type Category, type ComponentOptions, type Pagination, type PreStock, type PreStockStatus, type Supplier, type ParsedComponentInfo, type ReviewedImageItem, type ParseTask } from '../types';
@@ -23,7 +23,6 @@ import { PageHeader } from '../components/ui/PageHeader';
 import { RowActionsMenu } from '../components/ui/RowActionsMenu';
 import { formatCents, yuanToCents } from '../utils/price';
 import { copyToClipboard } from '../utils/clipboard';
-import { cn } from '../utils/cn';
 import { usePhotoDrafts } from '../hooks/usePhotoDrafts';
 import { PhotoDraftNavigation } from '../components/PhotoDraftNavigation';
 import { photoComponentInfo } from '../utils/photoResult';
@@ -351,7 +350,11 @@ export default function PreStocks() {
   });
 
   const handleConfirm = async (item: PreStock) => {
-    if (!await confirm(`确认将 ${item.component_number || item.name} 转为正式入库？`)) return;
+    if (!await confirm({
+      title: '确认入库？',
+      message: `${item.name}（${item.component_number || '暂无编号'}）将加入正式库存，共 ${item.expected_quantity} 件。`,
+      destructive: false,
+    })) return;
     if (confirmingId !== null || deletingId !== null) return;
     setConfirmingId(item.id);
     try {
@@ -402,7 +405,8 @@ export default function PreStocks() {
     return (
       <button
         type="button"
-        className="font-mono text-xs hover:text-primary hover:underline"
+        title="复制编号"
+        className="break-all text-left font-mono text-xs text-muted-foreground hover:text-primary hover:underline"
         onClick={async () => {
           const ok = await copyToClipboard(number);
           if (ok) toast.success('已复制');
@@ -414,110 +418,115 @@ export default function PreStocks() {
     );
   };
 
-  return (
-    <div className="space-y-6">
-      <PageHeader
-        title="预入库"
-        actions={
-          <>
-            <Button variant="outline" onClick={() => fetchItems(1, pagination.page_size)} disabled={loading}>
-              <Search className="mr-2 h-4 w-4" /> 刷新
-            </Button>
-            <Button variant="outline" onClick={() => setIsScannerOpen(true)}><QrCode className="mr-2 size-4" />扫码录入</Button>
-            <Button onClick={() => openForm()}>
-              <Plus className="mr-2 h-4 w-4" /> 新建预入库
-            </Button>
-          </>
-        }
-      />
+  const busy = confirmingId !== null || deletingId !== null;
+  const renderStatus = (item: PreStock) => (
+    <span className="status-badge shrink-0 whitespace-nowrap" data-status={item.status}>
+      {statusLabel(item.status)}
+    </span>
+  );
 
-      <div className="flex flex-wrap items-center justify-between gap-3"><div aria-label="预入库状态" className="inline-flex rounded-lg border bg-card p-1">{(['pending', 'confirmed', 'all'] as const).map(value => <Button key={value} size="sm" variant={statusFilter === value ? 'default' : 'ghost'} aria-pressed={statusFilter === value} onClick={() => handleStatusChange(value)}>{STATUS_FILTER_LABELS[value]}</Button>)}</div><p className="text-xs text-muted-foreground">共 {pagination.total} 条记录</p></div>
-      {(loading || resource.error || !items.length) && <div className="surface"><PageState loading={loading} error={resource.error} empty={!items.length} filtered={statusFilter !== 'all'} onRetry={resource.refresh} onClear={() => handleStatusChange('all')} /></div>}
-      <div className={cn('surface hidden md:block', (loading || !!resource.error || !items.length) && 'md:hidden')}>
-        <div className="w-full overflow-auto">
-          <table className="w-full caption-bottom text-sm text-left">
+  const renderItem = (item: PreStock) => (
+    <div className="flex min-w-0 flex-1 items-start gap-3 [overflow-wrap:anywhere]">
+      <button type="button" disabled={!item.image_url} className="shrink-0"
+        aria-label={`预览 ${item.name} 图片`} onClick={() => setPreviewImage(item.image_url)}>
+        <SafeImage src={item.image_url} alt={item.name} className="size-10" />
+      </button>
+      <div className="min-w-0">
+        {item.status === 'pending'
+          ? <button className="text-left font-medium text-primary hover:underline" onClick={() => openForm(item)}>{item.name}</button>
+          : <p className="font-medium">{item.name}</p>}
+        <div className="mt-1">{renderNumber(item)}</div>
+        {!!item.review?.length && <p className="mt-1 text-xs text-muted-foreground">
+          {item.review.map(r => `${r.field === 'name' ? '名称' : '描述'}待整理（${r.confirmed ? '已确认保留原文' : '待确认'}）`).join('；')}
+        </p>}
+      </div>
+    </div>
+  );
+
+  return (
+    <div className="space-y-4">
+      <PageHeader title="预入库" actions={<>
+        <Button variant="outline" size="icon" aria-label="刷新" title="刷新" onClick={resource.refresh} disabled={loading}>
+          <RefreshCw className="size-4" />
+        </Button>
+        <Button variant="outline" className="px-3" onClick={() => setIsScannerOpen(true)}><QrCode className="mr-1.5 size-4" />扫码录入</Button>
+        <Button className="px-3" onClick={() => openForm()}><Plus className="mr-1.5 size-4" />新建预入库</Button>
+      </>} />
+
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div role="group" aria-label="预入库状态" className="inline-flex rounded-lg border bg-card p-1">
+          {(['pending', 'confirmed', 'all'] as const).map(value => (
+            <Button key={value} size="sm" variant={statusFilter === value ? 'default' : 'ghost'}
+              aria-pressed={statusFilter === value} onClick={() => handleStatusChange(value)}>
+              {STATUS_FILTER_LABELS[value]}
+            </Button>
+          ))}
+        </div>
+        <p className="text-xs text-muted-foreground">共 {pagination.total} 条</p>
+      </div>
+      {(loading || resource.error || !items.length) ? (
+        <div className="surface">
+          <PageState loading={loading} error={resource.error} empty={!items.length} filtered={statusFilter !== 'all'}
+            onRetry={resource.refresh} onClear={() => handleStatusChange('all')} />
+        </div>
+      ) : <>
+        <div className="surface hidden overflow-x-auto lg:block">
+          <table className="w-full text-left text-sm [overflow-wrap:anywhere]">
             <thead>
-              <tr className="border-b">
-                <th className="h-12 px-4 font-medium text-muted-foreground whitespace-nowrap">编号</th>
-                <th className="h-12 px-4 font-medium text-muted-foreground whitespace-nowrap">图片</th>
-                <th className="h-12 px-4 font-medium text-muted-foreground whitespace-nowrap">名称</th>
-                <th className="h-12 px-4 font-medium text-muted-foreground whitespace-nowrap">厂家型号</th>
-                <th className="h-12 px-4 font-medium text-muted-foreground whitespace-nowrap">分类</th>
-                <th className="h-12 px-4 font-medium text-muted-foreground whitespace-nowrap">供应商</th>
-                <th className="h-12 px-4 font-medium text-muted-foreground whitespace-nowrap">料号</th>
-                <th className="h-12 px-4 font-medium text-muted-foreground whitespace-nowrap">预计数量</th>
-                <th className="h-12 px-4 font-medium text-muted-foreground whitespace-nowrap">采购总价</th>
-                <th className="h-12 px-4 font-medium text-muted-foreground whitespace-nowrap">状态</th>
-                <th className="sticky right-0 z-[6] h-12 bg-background px-4 font-medium text-muted-foreground whitespace-nowrap">操作</th>
+              <tr className="border-b whitespace-nowrap">
+                <th className="min-w-48 px-4 py-3">元件 / 编号</th>
+                <th className="min-w-32 p-3">厂家型号 / 分类</th>
+                <th className="min-w-32 p-3">供应商 / 料号</th>
+                <th className="p-3 text-right">预计数量</th>
+                <th className="p-3 text-right">采购总价</th>
+                <th className="p-3">状态</th>
+                <th className="sticky right-0 bg-muted p-3 text-center">操作</th>
               </tr>
             </thead>
-            <tbody>
-              {loading && items.length === 0 ? (
-                <tr><td colSpan={11} className="p-4 text-center">加载中...</td></tr>
-              ) : items.length === 0 ? (
-                <tr><td colSpan={11} className="p-4 text-center text-muted-foreground">暂无预入库记录</td></tr>
-              ) : items.map(item => (
-                <tr
-                  key={item.id}
-                  className={cn(
-                    'group border-b transition-colors hover:bg-muted/50',
-
-                  )}
-                >
-                  <td className="p-4 align-middle whitespace-nowrap">{renderNumber(item)}</td>
-                  <td className="p-4 align-middle">
-                    <button type="button" disabled={!item.image_url} aria-label={`预览 ${item.name} 图片`} onClick={() => setPreviewImage(item.image_url)}><SafeImage src={item.image_url} alt={item.name} className="size-10" /></button>
-                  </td>
-                  <td className="p-4 align-middle min-w-40"><button className="text-left font-medium text-primary hover:underline" disabled={item.status !== 'pending'} onClick={() => openForm(item)}>{item.name}</button>{!!item.review?.length && <p className="text-xs text-muted-foreground">{item.review.map(r=>`${r.field === 'name' ? '名称' : '描述'}待整理${r.confirmed ? '（已确认保留原文）' : '（待确认）'}`).join('；')}</p>}</td>
-                  <td className="p-4 align-middle whitespace-nowrap">{item.model || '-'}</td>
-                  <td className="p-4 align-middle whitespace-nowrap">{item.category?.name || '-'}</td>
-                  <td className="p-4 align-middle whitespace-nowrap">{item.supplier?.name || '-'}</td>
-                  <td className="p-4 align-middle whitespace-nowrap">{item.supplier_part_number || '-'}</td>
-                  <td className="p-4 align-middle whitespace-nowrap">{item.expected_quantity}</td>
-                  <td className="p-4 align-middle whitespace-nowrap">{formatCents(item.total_price_cents || 0)}</td>
-                  <td className="p-4 align-middle whitespace-nowrap">
-                    <span className={item.status === 'confirmed' ? 'status-badge' : 'status-badge bg-amber-500/10 text-amber-600 dark:text-amber-400'}>
-                      {statusLabel(item.status)}
-                    </span>
-                  </td>
-                  <td className="sticky right-0 z-[5] bg-background/95 p-2 align-middle shadow-[-4px_0_8px_-4px_rgba(0,0,0,0.08)] backdrop-blur-sm">
+            <tbody className="divide-y">
+              {items.map(item => (
+                <tr key={item.id} className="hover:bg-muted/50">
+                  <td className="px-4 py-3">{renderItem(item)}</td>
+                  <td className="p-3">{item.model || '—'}<p className="mt-1 text-xs text-muted-foreground">{item.category?.name || '未分类'}</p></td>
+                  <td className="p-3">{item.supplier?.name || '—'}<p className="mt-1 text-xs text-muted-foreground">{item.supplier_part_number || '—'}</p></td>
+                  <td className="p-3 text-right font-medium tabular-nums">{item.expected_quantity}</td>
+                  <td className="whitespace-nowrap p-3 text-right tabular-nums">{formatCents(item.total_price_cents || 0)}</td>
+                  <td className="p-3">{renderStatus(item)}</td>
+                  <td className="sticky right-0 bg-card p-2 text-center">
                     {item.status === 'pending' ? (
-                      <RowActionsMenu
-                        rowId={item.id}
-                        activeRowId={activeRowId}
-                        onActiveRowChange={setActiveRowId}
-                        actions={[
-                          { key: 'edit', icon: Edit, label: '编辑', onClick: () => openForm(item) },
-                          {
-                            key: 'confirm',
-                            icon: CheckCircle2,
-                            label: '确认入库',
-                            onClick: () => handleConfirm(item),
-                            disabled: confirmingId === item.id,
-                            iconClassName: 'text-green-600',
-                          },
-                          {
-                            key: 'delete',
-                            icon: Trash2,
-                            label: '删除',
-                            onClick: () => handleDelete(item),
-                            disabled: deletingId === item.id,
-                            destructive: true,
-                          },
-                        ]}
-                      />
-                    ) : item.component_id ? (
-                      <span className="text-xs text-muted-foreground whitespace-nowrap">元件 #{item.component_id}</span>
-                    ) : null}
+                      <RowActionsMenu rowId={item.id} activeRowId={activeRowId} onActiveRowChange={setActiveRowId} actions={[
+                        { key: 'edit', icon: Edit, label: '编辑', onClick: () => openForm(item), disabled: busy },
+                        { key: 'confirm', icon: CheckCircle2, label: '确认入库', onClick: () => handleConfirm(item), disabled: busy },
+                        { key: 'delete', icon: Trash2, label: '删除', onClick: () => handleDelete(item), disabled: busy, destructive: true },
+                      ]} />
+                    ) : item.component_id ? <span className="whitespace-nowrap text-xs text-muted-foreground">元件 #{item.component_id}</span> : null}
                   </td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
-      </div>
-
-      {!loading && !resource.error && <div className="space-y-3 md:hidden">{items.map(item => <article key={item.id} className="surface p-4"><div className="flex items-start gap-3"><SafeImage src={item.image_url} alt={item.name} className="size-12 shrink-0" /><div className="min-w-0 flex-1"><p className="break-all font-semibold">{item.name}</p><p className="mt-1 break-all text-xs text-muted-foreground">{item.component_number} · {item.model || item.supplier_part_number || '暂无型号'}</p></div><span className="status-badge shrink-0">{statusLabel(item.status)}</span></div><div className="mt-3 flex justify-between border-t pt-3 text-xs text-muted-foreground"><span>预计 {item.expected_quantity} 件 · {item.location || '未设置位置'}</span><span>{formatCents(item.total_price_cents || 0)}</span></div>{item.status === 'pending' ? <div className="mt-4 flex flex-wrap gap-2"><Button size="sm" variant="outline" onClick={() => openForm(item)}>编辑</Button><Button size="sm" onClick={() => void handleConfirm(item)} disabled={confirmingId !== null || deletingId !== null}>确认入库</Button><Button size="sm" variant="ghost" className="ml-auto text-destructive" onClick={() => void handleDelete(item)} disabled={confirmingId !== null || deletingId !== null}>删除</Button></div> : <p className="mt-3 text-xs text-muted-foreground">关联元件 #{item.component_id}</p>}</article>)}</div>}
+        <div className="grid gap-3 lg:hidden">
+          {items.map(item => (
+            <article key={item.id} className="surface min-w-0 space-y-3 p-4 [overflow-wrap:anywhere]">
+              <div className="flex items-start gap-2">{renderItem(item)}{renderStatus(item)}</div>
+              <p className="text-xs text-muted-foreground">
+                {[item.model, item.supplier?.name, item.supplier_part_number, item.location || '未设置位置'].filter(Boolean).join(' · ')}
+              </p>
+              <div className="flex flex-wrap justify-between gap-2 border-t pt-3 font-medium tabular-nums">
+                <span>预计 {item.expected_quantity} 件</span><span>{formatCents(item.total_price_cents || 0)}</span>
+              </div>
+              {item.status === 'pending' ? (
+                <div className="flex flex-wrap gap-2">
+                  <Button size="sm" variant="outline" onClick={() => openForm(item)} disabled={busy}>编辑</Button>
+                  <Button size="sm" onClick={() => void handleConfirm(item)} disabled={busy}>确认入库</Button>
+                  <Button size="sm" variant="ghost" className="ml-auto text-destructive" onClick={() => void handleDelete(item)} disabled={busy}>删除</Button>
+                </div>
+              ) : item.component_id && <p className="text-xs text-muted-foreground">关联元件 #{item.component_id}</p>}
+            </article>
+          ))}
+        </div>
+      </>}
       <PaginationControl pagination={pagination} onPageChange={handlePageChange} onPageSizeChange={handlePageSizeChange} disabled={loading} />
 
       <PhotoParseModal isOpen={isPhotoParseOpen} onClose={() => { setIsPhotoParseOpen(false); setRecoveredPhotoTask(undefined); }} source="pre-stocks" recordID={editingItem?.id} initialTask={recoveredPhotoTask} onConfirm={applyPhotoResults} />

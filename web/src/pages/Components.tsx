@@ -17,8 +17,9 @@ import type { ParseMode } from '../types';
 import { useParseTask } from '../hooks/useParseTask';
 import { useTaskApplication } from '../hooks/useTaskApplication';
 import { mergeParsed, parsedComponentFields, matchingSupplierReference } from '../utils/parseResult';
+import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
 import { lazy, Suspense, useEffect, useState, useRef, Fragment } from 'react';
-import { Plus, Minus, Search, Edit, Copy, Trash2, Database, History, QrCode, Camera, Upload, SlidersHorizontal, X, Loader2, Hash, Download, Coins, Columns3, PackageMinus } from 'lucide-react';
+import { Plus, Minus, Search, Edit, Copy, Trash2, Database, History, QrCode, Camera, Upload, SlidersHorizontal, X, Loader2, Hash, Download, Coins, Columns3, PackageMinus, MoreHorizontal, ArrowUp, ArrowDown, ArrowUpDown } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 import client from '../api/client';
 import { type Component, type Category, type Supplier, type Pagination, type ComponentOptions, type ParsedComponentInfo, type ReviewedImageItem, type ParseTask } from '../types';
@@ -83,17 +84,24 @@ const SEARCH_PARAM_KEYS: (keyof ComponentSearchFilters)[] = [
 ];
 
 
+const stockQuantityClass = (quantity: number) => cn(
+  'inline-flex shrink-0 items-center rounded-full px-2.5 py-1 text-xs font-medium tabular-nums',
+  quantity < 10 ? 'bg-red-100 text-red-800 dark:bg-red-500/15 dark:text-red-300' :
+  quantity < 50 ? 'bg-amber-100 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300' :
+  'bg-emerald-100 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300',
+);
+
 const renderCopyableCell = (value: string | null | undefined, className?: string) => {
   const text = value?.trim();
   if (!text) {
-    return <td className={cn('p-4 align-middle', className)}>-</td>;
+    return <td className={cn('px-3 py-3 align-middle', className)}>-</td>;
   }
   return (
-    <td className={cn('p-4 align-middle', className)}>
+    <td className={cn('px-3 py-3 align-middle', className)}>
       <button
         type="button"
         title="点击复制"
-        className="cursor-pointer text-left hover:text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-sm"
+        className="max-w-56 break-all cursor-pointer text-left hover:text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-sm"
         onClick={async () => {
           const ok = await copyToClipboard(text);
           if (ok) toast.success('已复制');
@@ -527,49 +535,46 @@ export default function Components() {
       case 'component_number':
         return renderCopyableCell(component.component_number, 'font-mono text-xs');
       case 'name':
-        return <td className="p-4 align-middle font-medium"><button className="text-left text-primary hover:underline" onClick={() => setDetailID(component.id)}>{component.name}</button></td>;
+        return <td className="min-w-44 max-w-64 px-3 py-3 align-middle font-medium"><button className="line-clamp-2 break-all text-left text-primary hover:underline" title={component.name} onClick={() => setDetailID(component.id)}>{component.name}</button></td>;
       case 'model':
-        return renderCopyableCell(component.model);
+        return renderCopyableCell(component.model, 'min-w-32');
       case 'manufacturer':
-        return <td className="p-4 align-middle">{component.manufacturer || '-'}</td>;
+        return <td className="px-3 py-3 align-middle">{component.manufacturer || '-'}</td>;
       case 'value':
-        return <td className="p-4 align-middle">{component.value}</td>;
+        return <td className="px-3 py-3 align-middle">{component.value}</td>;
       case 'package':
-        return <td className="p-4 align-middle">{component.package}</td>;
+        return <td className="px-3 py-3 align-middle">{component.package}</td>;
       case 'description':
         return (
-          <td className="p-4 align-middle max-w-[200px] truncate" title={component.description}>
+          <td className="max-w-52 truncate px-3 py-3 align-middle" title={component.description}>
             {component.description}
           </td>
         );
       case 'category':
-        return <td className="p-4 align-middle">{component.category?.name}</td>;
+        return <td className="px-3 py-3 align-middle">{component.category?.name}</td>;
       case 'stock_quantity':
         return (
-          <td className="p-4 align-middle">
-            <span className={`px-2 py-1 rounded-full text-xs font-medium ${
-              component.stock_quantity < 10 ? 'bg-red-100 text-red-800' :
-              component.stock_quantity < 50 ? 'bg-yellow-100 text-yellow-800' : 'bg-green-100 text-green-800'
-            }`}>
+          <td className="px-3 py-3 align-middle">
+            <span className={stockQuantityClass(component.stock_quantity)}>
               {component.stock_quantity}
             </span>
           </td>
         );
       case 'unit_price':
         return (
-          <td className="p-4 align-middle">
+          <td className="px-3 py-3 align-middle">
             {component.unit_price_micro != null ? formatMicro(component.unit_price_micro) : '-'}
           </td>
         );
       case 'location':
-        return <td className="p-4 align-middle">{component.location}</td>;
+        return <td className="px-3 py-3 align-middle">{component.location}</td>;
       case 'supplier':
-        return <td className="p-4 align-middle">{component.supplier?.name || '-'}</td>;
+        return <td className="px-3 py-3 align-middle">{component.supplier?.name || '-'}</td>;
       case 'supplier_part_number':
         return renderCopyableCell(component.supplier_part_number);
       case 'datasheet_url':
         return (
-          <td className="p-4 align-middle">
+          <td className="px-3 py-3 align-middle">
             {component.datasheet_url ? (
               <a href={component.datasheet_url} target="_blank" rel="noreferrer" className="text-primary hover:underline">查看</a>
             ) : '-'}
@@ -577,18 +582,18 @@ export default function Components() {
         );
       case 'created_at':
         return (
-          <td className="p-4 align-middle whitespace-nowrap">
+          <td className="whitespace-nowrap px-3 py-3 align-middle">
             {component.created_at ? new Date(component.created_at).toLocaleString() : '-'}
           </td>
         );
       case 'updated_at':
         return (
-          <td className="p-4 align-middle whitespace-nowrap">
+          <td className="whitespace-nowrap px-3 py-3 align-middle">
             {component.updated_at ? new Date(component.updated_at).toLocaleString() : '-'}
           </td>
         );
       default:
-        return <td className="p-4 align-middle">-</td>;
+        return <td className="px-3 py-3 align-middle">-</td>;
     }
   };
 
@@ -966,67 +971,63 @@ export default function Components() {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <PageHeader
         title="元件管理"
         actions={
           <>
-            {isMobile && (
-              <Button onClick={() => setIsScannerOpen(true)} variant="outline" disabled={isImportParsing}>
-                <QrCode className="mr-2 h-4 w-4" /> 扫码录入
-              </Button>
-            )}
-            <Button variant="outline" onClick={openColumnSettings}>
-              <Columns3 className="mr-2 h-4 w-4" /> 列设置
-            </Button>
-            <Button variant="outline" onClick={openExportModal}>
-              <Download className="mr-2 h-4 w-4" /> 导出 CSV
-            </Button>
-            <Button variant="outline" onClick={handleGenerateNumbers} disabled={isGeneratingNumbers}>
-              {isGeneratingNumbers ? (
-                <>
-                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                  编号中...
-                </>
-              ) : (
-                <>
-                  <Hash className="mr-2 h-4 w-4" /> 自动编号
-                </>
-              )}
-            </Button>
-            <Button variant="outline" onClick={() => openBatchStockOut()}>
-              <PackageMinus className="mr-2 h-4 w-4" /> 批量出库
-            </Button>
             <Button onClick={() => openForm()}>
-              <Plus className="mr-2 h-4 w-4" /> 添加元件
+              <Plus className="mr-2 size-4" /> 添加元件
             </Button>
+            <Button className="lg:hidden" onClick={() => setIsScannerOpen(true)} variant="outline" disabled={isImportParsing}>
+              <QrCode className="mr-2 size-4" /> 扫码录入
+            </Button>
+            <Button className="hidden lg:inline-flex" variant="outline" onClick={() => openBatchStockOut()}>
+              <PackageMinus className="mr-2 size-4" /> 批量出库
+            </Button>
+            <Button className="hidden lg:inline-flex" variant="outline" onClick={openColumnSettings}>
+              <Columns3 className="mr-2 size-4" /> 列设置
+            </Button>
+            <Button className="hidden xl:inline-flex" variant="outline" onClick={openExportModal}>
+              <Download className="mr-2 size-4" /> 导出 CSV
+            </Button>
+            <DropdownMenu.Root>
+              <DropdownMenu.Trigger asChild><Button variant="outline" size="icon" aria-label="更多操作"><MoreHorizontal className="size-5" /></Button></DropdownMenu.Trigger>
+              <DropdownMenu.Portal><DropdownMenu.Content align="end" sideOffset={6} className="z-[65] min-w-40 rounded-lg border bg-popover p-1.5 text-popover-foreground shadow-lg">
+                <DropdownMenu.Item onSelect={() => openBatchStockOut()} className="flex cursor-pointer items-center gap-3 rounded-md px-3 py-2.5 outline-none data-[highlighted]:bg-accent lg:hidden"><PackageMinus className="size-4" />批量出库</DropdownMenu.Item>
+                <DropdownMenu.Item onSelect={openExportModal} className="flex cursor-pointer items-center gap-3 rounded-md px-3 py-2.5 outline-none data-[highlighted]:bg-accent xl:hidden"><Download className="size-4" />导出 CSV</DropdownMenu.Item>
+                <DropdownMenu.Item disabled={isGeneratingNumbers} onSelect={() => void handleGenerateNumbers()} className="flex cursor-pointer items-center gap-3 rounded-md px-3 py-2.5 outline-none data-[highlighted]:bg-accent data-[disabled]:opacity-40">{isGeneratingNumbers ? <Loader2 className="size-4 animate-spin" /> : <Hash className="size-4" />}{isGeneratingNumbers ? '编号中…' : '自动编号'}</DropdownMenu.Item>
+              </DropdownMenu.Content></DropdownMenu.Portal>
+            </DropdownMenu.Root>
           </>
         }
       />
 
-      <section className="surface space-y-4 p-4" aria-label="搜索与筛选">
-        <form className="flex flex-wrap gap-2" onSubmit={event => { event.preventDefault(); handleSearch(); }}>
-          <div className="relative min-w-48 flex-1"><Search className="absolute left-3 top-3 size-4 text-muted-foreground" /><Input aria-label="搜索元件" placeholder="搜索名称、编号、型号、料号…" value={searchFilters.keyword} onChange={e => handleSearchFilterChange('keyword', e.target.value)} className="pl-9" /></div>
-          <div className="w-40"><SearchSelect source="categories" label="分类筛选" placeholder="全部分类" value={selectedCategory} options={categories.map(c => ({ value: String(c.id), label: c.name }))} onChange={value => { setSelectedCategory(value); setCategorySearchInput(''); void fetchComponents(1, pagination.page_size, searchFilters, '', value); }} /></div>
-          <Button type="submit"><Search className="mr-2 size-4" />搜索</Button><Button variant="outline" aria-expanded={advanced} onClick={() => setAdvanced(value => !value)}><SlidersHorizontal className="mr-2 size-4" />高级筛选{activeFilterCount > 0 && ` (${activeFilterCount})`}</Button>
+      <section className="surface space-y-3 p-3 sm:p-4" aria-label="搜索与筛选">
+        <form className="grid grid-cols-[minmax(0,1fr)_auto] gap-2 lg:flex lg:flex-wrap" onSubmit={event => { event.preventDefault(); handleSearch(); }}>
+          <div className="relative min-w-0 lg:min-w-48 lg:flex-1"><Search className="absolute left-3 top-3 size-4 text-muted-foreground" /><Input aria-label="搜索元件" title="搜索名称、编号、型号、料号" placeholder={isMobile ? "搜索元件" : "搜索名称、编号、型号、料号…"} value={searchFilters.keyword} onChange={e => handleSearchFilterChange('keyword', e.target.value)} className="pl-9" /></div>
+          <Button type="submit" className="lg:order-2"><Search className="mr-2 size-4" />搜索</Button>
+          <div className="min-w-0 lg:order-1 lg:w-36"><SearchSelect source="categories" label="分类筛选" placeholder="全部分类" value={selectedCategory} options={categories.map(c => ({ value: String(c.id), label: c.name }))} onChange={value => { setSelectedCategory(value); setCategorySearchInput(''); void fetchComponents(1, pagination.page_size, searchFilters, '', value); }} /></div>
+          <Button variant="outline" className="lg:order-3" aria-expanded={advanced} onClick={() => setAdvanced(value => !value)}><SlidersHorizontal className="mr-2 size-4" />高级筛选{activeFilterCount > 0 && ` (${activeFilterCount})`}</Button>
         </form>
-        {advanced && <div className="space-y-4 border-t pt-4"><div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        {advanced && <div className="space-y-3 border-t pt-3"><div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
           {SEARCH_FILTER_FIELDS.map(field => renderSearchField(field.key))}
           <div className="space-y-1"><Label className="text-xs text-muted-foreground">制造商</Label><SearchSelect creatable source="manufacturers" label="制造商筛选" value={searchFilters.manufacturer} options={manufacturerOptions.map(value => ({ value, label: value }))} onChange={value => handleSearchFilterChange('manufacturer', value)} /></div>
           <div className="space-y-1"><Label className="text-xs text-muted-foreground">供应商</Label><SearchSelect creatable source="suppliers" label="供应商筛选" value={searchFilters.supplier} options={suppliers.map(s => ({ value: s.name, label: s.name }))} onChange={value => handleSearchFilterChange('supplier', value)} /></div>
         </div><Button size="sm" onClick={handleSearch}>应用条件</Button></div>}
-        <div className="flex flex-wrap items-center justify-between gap-3 border-t pt-3"><div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground"><span>已应用条件</span>
-          {SEARCH_PARAM_KEYS.filter(key => query.get(key)).map(key => <button key={key} className="flex items-center gap-1 rounded-md bg-muted px-2 py-1.5 text-foreground" onClick={() => updateQuery({ [key]: '', page: 1 })}>{key === 'keyword' ? '关键词' : SEARCH_FILTER_FIELDS.find(field => field.key === key)?.label || (key === 'manufacturer' ? '制造商' : '供应商')}：{query.get(key)}<X className="size-3" /></button>)}
-          {query.get('category_id') && <button className="flex items-center gap-1 rounded-md bg-muted px-2 py-1.5 text-foreground" onClick={() => updateQuery({ category_id: '', page: 1 })}>分类：{categories.find(c => String(c.id) === query.get('category_id'))?.name || query.get('category_id')}<X className="size-3" /></button>}
-          {activeFilterCount > 0 ? <button className="text-primary" onClick={handleClearFilters}>清空筛选</button> : <span>全部元件</span>}
-        </div><div className="flex items-center gap-2 text-xs text-muted-foreground"><label htmlFor="sort-by">排序</label><select id="sort-by" className="h-8 max-w-32 py-0 text-xs" value={sortBy} onChange={e => handleSortByChange(e.target.value as ExportColumnKey)}>{EXPORT_COLUMNS.map(column => <option key={column.key} value={column.key}>{column.defaultHeader}</option>)}</select><select aria-label="排序方向" className="h-8 py-0 text-xs" value={sortOrder} onChange={e => handleSortOrderChange(e.target.value as ComponentSortOrder)}><option value="desc">降序</option><option value="asc">升序</option></select></div></div>
+        {SEARCH_PARAM_KEYS.some(key => query.get(key)) || query.get('category_id') ? <div className="flex min-w-0 flex-wrap items-center gap-2 border-t pt-3 text-xs">
+          {SEARCH_PARAM_KEYS.filter(key => query.get(key)).map(key => <button key={key} className="flex min-w-0 max-w-full items-center gap-1 rounded-md bg-muted px-2 py-1.5 text-foreground" onClick={() => updateQuery({ [key]: '', page: 1 })}><span className="truncate">{key === 'keyword' ? '关键词' : SEARCH_FILTER_FIELDS.find(field => field.key === key)?.label || (key === 'manufacturer' ? '制造商' : '供应商')}：{query.get(key)}</span><X className="size-3 shrink-0" /></button>)}
+          {query.get('category_id') && <button className="flex min-w-0 max-w-full items-center gap-1 rounded-md bg-muted px-2 py-1.5 text-foreground" onClick={() => updateQuery({ category_id: '', page: 1 })}><span className="truncate">分类：{categories.find(c => String(c.id) === query.get('category_id'))?.name || query.get('category_id')}</span><X className="size-3 shrink-0" /></button>}
+          <button className="shrink-0 text-primary" onClick={handleClearFilters}>清空筛选</button>
+        </div> : null}
+        <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground"><span>共 {pagination.total} 条</span><div className="flex min-w-0 items-center gap-1.5"><label htmlFor="sort-by" className="sr-only sm:not-sr-only">排序</label><select id="sort-by" className="h-8 max-w-28 px-2 py-0 text-xs" value={sortBy} onChange={e => handleSortByChange(e.target.value as ExportColumnKey)}>{EXPORT_COLUMNS.map(column => <option key={column.key} value={column.key}>{column.defaultHeader}</option>)}</select><select aria-label="排序方向" className="h-8 px-2 py-0 text-xs" value={sortOrder} onChange={e => handleSortOrderChange(e.target.value as ComponentSortOrder)}><option value="desc">降序</option><option value="asc">升序</option></select></div></div>
       </section>
       {(loading || resource.error || !components.length) && <div className="surface"><PageState loading={loading} error={resource.error} empty={!components.length} filtered={hasActiveFilters} onRetry={resource.refresh} onClear={handleClearFilters} /></div>}
 
       {selectedIds.length > 0 && (
         <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 rounded-md border bg-muted/30 px-4 py-3">
           <span className="text-sm text-muted-foreground">已选择 {selectedIds.length} 项</span>
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             <Button variant="outline" onClick={() => setSelectedIds([])}>取消选择</Button>
             <Button variant="outline" onClick={() => openBatchStockOut(components.filter(c => selectedIds.includes(c.id)))}>
               批量出库
@@ -1036,12 +1037,12 @@ export default function Components() {
         </div>
       )}
 
-      <div className={cn('surface hidden md:block', (loading || !!resource.error || !components.length) && 'md:hidden')}>
-        <div className="w-full overflow-auto">
-          <table className="w-full caption-bottom text-sm text-left">
-            <thead className="[&_tr]:border-b">
+      <div className={cn('surface hidden lg:block', (loading || !!resource.error || !components.length) && 'lg:hidden')}>
+        <div className="max-h-[70dvh] w-full overflow-auto rounded-lg">
+          <table className="w-full caption-bottom text-left text-sm [overflow-wrap:anywhere] [&_th]:bg-muted">
+            <thead className="sticky top-0 z-10 [&_tr]:border-b">
               <tr className="border-b transition-colors hover:bg-muted/50 data-[state=selected]:bg-muted">
-                <th className="h-12 px-4 align-middle font-medium text-muted-foreground whitespace-nowrap w-10">
+                <th className="h-11 px-3 align-middle font-medium text-muted-foreground whitespace-nowrap w-10">
                   <input
                     type="checkbox"
                     checked={isAllSelected}
@@ -1050,10 +1051,16 @@ export default function Components() {
                     aria-label="全选"
                   />
                 </th>
-                <th className="h-12 px-4 align-middle font-medium text-muted-foreground whitespace-nowrap">图片</th>
+                <th className="h-11 px-3 align-middle font-medium text-muted-foreground whitespace-nowrap">图片</th>
                 {visibleTableColumns.map(column => (
-                  <th key={column.key} className="h-12 px-4 align-middle font-medium text-muted-foreground whitespace-nowrap">
-                    {getColumnHeader(column)}
+                  <th key={column.key} aria-sort={sortBy === column.key ? sortOrder === 'asc' ? 'ascending' : 'descending' : 'none'} className="h-11 whitespace-nowrap px-3 align-middle font-medium text-muted-foreground">
+                    <button className="flex items-center gap-1 py-2 hover:text-foreground" onClick={() => {
+                      const order = sortBy === column.key && sortOrder === 'asc' ? 'desc' : 'asc';
+                      setSortBy(column.key);
+                      setSortOrder(order);
+                      persistComponentSort(column.key, order);
+                      void fetchComponents(1, pagination.page_size, searchFilters, categorySearchInput, selectedCategory, column.key, order);
+                    }}>{getColumnHeader(column)}{sortBy === column.key ? sortOrder === 'asc' ? <ArrowUp className="size-3" /> : <ArrowDown className="size-3" /> : <ArrowUpDown className="size-3 opacity-40" />}</button>
                   </th>
                 ))}
                 <th className="sticky right-0 z-[6] h-12 bg-background px-4 align-middle font-medium text-muted-foreground whitespace-nowrap">操作</th>
@@ -1063,14 +1070,8 @@ export default function Components() {
               {loading && components.length === 0 ? (
                 <tr><td colSpan={2 + visibleTableColumns.length + 1} className="p-4 text-center">加载中...</td></tr>
               ) : components.map(component => (
-                <tr
-                  key={component.id}
-                  className={cn(
-                    'group border-b transition-colors hover:bg-muted/50',
-
-                  )}
-                >
-                  <td className="p-4 align-middle">
+                <tr key={component.id} className="group border-b transition-colors hover:bg-muted/50">
+                  <td className="px-3 py-3 align-middle">
                     <input
                       type="checkbox"
                       checked={selectedIds.includes(component.id)}
@@ -1079,24 +1080,26 @@ export default function Components() {
                       aria-label={`选择 ${component.name}`}
                     />
                   </td>
-                  <td className="p-4 align-middle">
+                  <td className="px-3 py-3 align-middle">
                     <button aria-label={`预览 ${component.name} 图片`} onClick={() => setPreviewImage(`/api/v1/components/${component.id}/image`)}><SafeImage src={`/api/v1/components/${component.id}/image`} alt={component.name} className="size-10" /></button>
                   </td>
                   {visibleTableColumns.map(column => <Fragment key={column.key}>{renderTableCell(column.key, component)}</Fragment>)}
-                  <td className="sticky right-0 z-[5] bg-background/95 p-2 align-middle shadow-[-4px_0_8px_-4px_rgba(0,0,0,0.08)] backdrop-blur-sm">
-                    <RowActionsMenu
+                  <td className="sticky right-0 z-[5] bg-card p-2 align-middle group-hover:bg-muted">
+                    <div className="flex items-center gap-1">
+                      <Button size="sm" variant="outline" onClick={() => openStock(component)} aria-label={`入出库 ${component.name}`}>入出库</Button>
+                      <RowActionsMenu
                       rowId={component.id}
                       activeRowId={activeRowId}
                       onActiveRowChange={setActiveRowId}
                       actions={[
                         { key: 'edit', icon: Edit, label: '编辑', onClick: () => openForm(component) },
-                        { key: 'stock', icon: Database, label: '库存', onClick: () => openStock(component), iconClassName: 'text-blue-500' },
                         { key: 'backfill', icon: Coins, label: '补录价格', onClick: () => openBackfill(component), iconClassName: 'text-amber-600' },
                         { key: 'logs', icon: History, label: '记录', onClick: () => openLogs(component), iconClassName: 'text-gray-500' },
                         { key: 'copy', icon: Copy, label: '复制', onClick: () => openCopyForm(component), iconClassName: 'text-emerald-600' },
                         { key: 'delete', icon: Trash2, label: '删除', onClick: () => handleDelete(component.id), destructive: true },
                       ]}
                     />
+                    </div>
                   </td>
                 </tr>
               ))}
@@ -1105,15 +1108,58 @@ export default function Components() {
         </div>
       </div>
       
-      {!loading && !resource.error && <div className="space-y-3 md:hidden">{components.map(component => <article key={component.id} className="surface p-4"><div className="flex items-start gap-3"><input type="checkbox" aria-label={`选择 ${component.name}`} className="mt-2 size-4" checked={selectedIds.includes(component.id)} onChange={e => toggleSelectOne(component.id, e.target.checked)} /><SafeImage src={`/api/v1/components/${component.id}/image`} alt={component.name} className="size-12 shrink-0" /><div className="min-w-0 flex-1"><button className="text-left font-semibold text-primary" onClick={() => setDetailID(component.id)}>{component.name}</button><p className="mt-1 break-all text-xs text-muted-foreground">{component.component_number} · {component.model || component.value || '未填写型号'}</p></div><RowActionsMenu rowId={component.id} activeRowId={mobileActiveRowId} onActiveRowChange={setMobileActiveRowId}
-                      actions={[
-                        { key: 'edit', icon: Edit, label: '编辑', onClick: () => openForm(component) },
-                        { key: 'stock', icon: Database, label: '库存', onClick: () => openStock(component), iconClassName: 'text-blue-500' },
-                        { key: 'backfill', icon: Coins, label: '补录价格', onClick: () => openBackfill(component), iconClassName: 'text-amber-600' },
-                        { key: 'logs', icon: History, label: '记录', onClick: () => openLogs(component), iconClassName: 'text-gray-500' },
-                        { key: 'copy', icon: Copy, label: '复制', onClick: () => openCopyForm(component), iconClassName: 'text-emerald-600' },
-                        { key: 'delete', icon: Trash2, label: '删除', onClick: () => handleDelete(component.id), destructive: true },
-                      ]} /></div><div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t pt-3 text-xs text-muted-foreground"><span>{component.category?.name || '未分类'} · {component.location || '未设置位置'}</span><span className="status-badge">库存 {component.stock_quantity}</span></div></article>)}</div>}
+      {!loading && !resource.error && (
+        <div className="grid gap-3 sm:grid-cols-2 lg:hidden">
+          {components.map(component => (
+            <article key={component.id} className="surface min-w-0 p-3">
+              <div className="flex min-w-0 items-start gap-2.5">
+                <input
+                  type="checkbox"
+                  aria-label={`选择 ${component.name}`}
+                  className="mt-2 size-4 shrink-0"
+                  checked={selectedIds.includes(component.id)}
+                  onChange={e => toggleSelectOne(component.id, e.target.checked)}
+                />
+                <SafeImage src={`/api/v1/components/${component.id}/image`} alt={component.name} className="size-10 shrink-0" />
+                <div className="min-w-0 flex-1">
+                  <button
+                    className="line-clamp-2 w-full break-all text-left font-semibold text-primary"
+                    title={component.name}
+                    onClick={() => setDetailID(component.id)}
+                  >
+                    {component.name}
+                  </button>
+                  <p className="mt-1 break-all text-xs text-muted-foreground">{component.model || component.value || '未填写型号'}</p>
+                  <p className="mt-1 truncate text-xs text-muted-foreground">
+                    {[component.component_number, component.package].filter(Boolean).join(' · ')}
+                  </p>
+                </div>
+                <div className="shrink-0">
+                  <RowActionsMenu
+                    rowId={component.id}
+                    activeRowId={mobileActiveRowId}
+                    onActiveRowChange={setMobileActiveRowId}
+                    actions={[
+                      { key: 'edit', icon: Edit, label: '编辑', onClick: () => openForm(component) },
+                      { key: 'stock', icon: Database, label: '库存', onClick: () => openStock(component), iconClassName: 'text-blue-500' },
+                      { key: 'backfill', icon: Coins, label: '补录价格', onClick: () => openBackfill(component), iconClassName: 'text-amber-600' },
+                      { key: 'logs', icon: History, label: '记录', onClick: () => openLogs(component), iconClassName: 'text-gray-500' },
+                      { key: 'copy', icon: Copy, label: '复制', onClick: () => openCopyForm(component), iconClassName: 'text-emerald-600' },
+                      { key: 'delete', icon: Trash2, label: '删除', onClick: () => handleDelete(component.id), destructive: true },
+                    ]}
+                  />
+                </div>
+              </div>
+              <div className="mt-3 flex min-w-0 items-center justify-between gap-2 border-t pt-2.5 text-xs text-muted-foreground">
+                <span className="min-w-0 [overflow-wrap:anywhere]" title={`${component.category?.name || '未分类'} · ${component.location || '未设置位置'}`}>
+                  {component.category?.name || '未分类'} · {component.location || '未设置位置'}
+                </span>
+                <span className={stockQuantityClass(component.stock_quantity)}>库存 {component.stock_quantity}</span>
+              </div>
+            </article>
+          ))}
+        </div>
+      )}
       <PaginationControl pagination={pagination} onPageChange={handlePageChange} onPageSizeChange={handlePageSizeChange} disabled={loading} />
       <ComponentDetail id={detailID} onClose={() => setDetailID(null)} onEdit={component => { setDetailID(null); openForm(component); }} onStock={component => { setDetailID(null); openStock(component); }} onBackfill={component => { setDetailID(null); openBackfill(component); }} onLogs={component => { setDetailID(null); void openLogs(component); }} />
 

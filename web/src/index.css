@@ -30,8 +30,8 @@
   :root {
     color-scheme: light;
     --background: 220 30% 97%; --foreground: 222 34% 17%;
-    --card: 0 0% 100%; --primary: 219 85% 53%; --primary-foreground: 0 0% 100%;
-    --muted: 220 22% 95%; --muted-foreground: 218 13% 46%;
+    --card: 0 0% 100%; --primary: 219 84% 47%; --primary-foreground: 0 0% 100%;
+    --muted: 220 22% 95%; --muted-foreground: 218 15% 40%;
     --accent: 218 70% 96%; --destructive: 0 72% 49%; --border: 220 20% 90%;
   }
   .dark {
@@ -59,6 +59,18 @@
   .surface { @apply rounded-lg border bg-card shadow-xs; }
   .section-title { @apply text-base font-semibold tracking-tight; }
   .status-badge { @apply inline-flex items-center gap-1.5 rounded-full bg-primary/10 px-2.5 py-1 text-xs font-medium text-primary; }
+  .status-badge:is([data-status="active"], [data-status="confirmed"], [data-status="succeeded"]) {
+    @apply bg-emerald-500/10 text-emerald-800 dark:text-emerald-300;
+  }
+  .status-badge:is([data-status="pending"], [data-status="queued"]) {
+    @apply bg-amber-500/10 text-amber-800 dark:text-amber-300;
+  }
+  .status-badge:is([data-status="inactive"], [data-status="cancelled"]) {
+    @apply bg-muted text-muted-foreground;
+  }
+  .status-badge[data-status="failed"] {
+    @apply bg-red-500/10 text-red-700 dark:text-red-300;
+  }
   .form-grid { @apply grid grid-cols-1 gap-4 sm:grid-cols-2; }
   .form-field { @apply min-w-0 space-y-2; }
   .form-section { @apply rounded-lg border bg-card; }
