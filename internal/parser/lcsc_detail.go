@@ -84,7 +84,8 @@ func (p *LCSCParser) fetchProductDetail(ctx context.Context, code string) (*Comp
 	}
 	var values []string
 	for _, param := range detail.Parameters {
-		key, value := firstLCSCText(param.Name, param.LocalName), firstLCSCText(param.Value, param.LocalValue)
+		key := firstLCSCText(param.LocalName, param.Name)
+		value := firstLCSCText(param.LocalValue, param.Value)
 		if key != "" && value != "" {
 			values = append(values, key+": "+value)
 		}

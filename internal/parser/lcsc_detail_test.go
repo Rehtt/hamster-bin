@@ -50,6 +50,35 @@ func TestLCSCDetailMapping(t *testing.T) {
 	}
 }
 
+func TestLCSCDetailPrefersChineseParameters(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		fmt.Fprint(w, `{"code":200,"result":{"productCode":"C2040","productModel":"RP2040","paramVOList":[
+			{"paramName":"程序存储器类型","paramNameEn":"Program Memory Type","paramValue":"外接","paramValueEn":"External"},
+			{"paramName":"CPU位数","paramValue":"32 Bit"},
+			{"paramNameEn":"CPU Core","paramValueEn":"ARM Cortex-M0+"},
+			{"paramName":"  ","paramNameEn":"Oscillator Type","paramValue":"内置+外置","paramValueEn":"Built-in+External"},
+			{"paramName":"工作电压","paramNameEn":"Voltage - Supply","paramValue":" ","paramValueEn":"1.8V~3.3V"},
+			{"paramName":"空值","paramValueEn":" "},
+			{"paramValue":"无名称"}
+		]}}`)
+	}))
+	defer server.Close()
+	info, err := localParser(server).Parse("C2040")
+	if err != nil {
+		t.Fatal(err)
+	}
+	const want = "程序存储器类型: 外接; CPU位数: 32 Bit; CPU Core: ARM Cortex-M0+; Oscillator Type: 内置+外置; 工作电压: 1.8V~3.3V"
+	if info.Value != want {
+		t.Fatalf("value = %q, want %q", info.Value, want)
+	}
+	params := info.Normalization.Sources[0].Parameters
+	for _, original := range []string{"程序存储器类型", "Program Memory Type", "外接", "External"} {
+		if !strings.Contains(params, `"`+original+`"`) {
+			t.Errorf("source parameters missing %q: %s", original, params)
+		}
+	}
+}
+
 func TestLCSCDetailOptionalFields(t *testing.T) {
 	for _, tc := range []struct{ name, result, wantName, wantCurrency, wantPrice string }{
 		{"missing quote", `"title":"Title"`, "Title", "", ""},
